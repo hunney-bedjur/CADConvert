@@ -1,0 +1,59 @@
+# hunney_bedjur Desktop UI Design System v3.1, §2.1 `theme.py` block (2026-11-20).
+# Copied verbatim from the spec so the UI check runs against the spec, not
+# against values derived from the page (P-12). Update only from a new spec.
+
+# --- Surfaces: one step lighter each ---------------------------------------
+COLOR_GROUND         = "#1D1C1B"  # Fur: window ground (sampled from the tee)
+COLOR_SURFACE        = "#262523"  # Coat: panels, lists, dialogs
+COLOR_SURFACE_RAISED = "#2F2E2B"  # inputs, neutral buttons, tracks, selected row
+COLOR_SURFACE_HOVER  = "#363431"  # hover; selected segment fill
+COLOR_ROW_HOVER      = "#2B2A28"  # list row hover inside Coat
+COLOR_SCRIM          = "#141312"  # window body behind a modal dialog
+
+# --- Lines -------------------------------------------------------------------
+COLOR_HAIRLINE       = "#3B3936"  # between regions and rows; never a control boundary
+COLOR_CONTROL_LINE   = "#807C75"  # every control boundary: 3.69 on Coat, 3.27 on Raised
+
+# --- Crown band and primary fill -----------------------------------------------
+COLOR_CROWN          = "#EBE4DD"  # band, primary button, switch on-track, body text
+COLOR_CROWN_HOVER    = "#F6F1EB"
+COLOR_CROWN_PRESSED  = "#D9D0C6"
+COLOR_ON_CROWN       = "#1D1C1B"  # text on the band and on primary buttons
+COLOR_ON_CROWN_MUTED = "#5C564F"  # secondary text on the band: 5.75
+COLOR_ON_CROWN_LINE  = "#7D766C"  # control boundaries on the band: 3.56
+COLOR_ON_CROWN_OK    = "#2F7A4E"  # ready dot on the band: 4.15
+
+# --- Text ------------------------------------------------------------------------
+COLOR_TEXT           = "#EBE4DD"  # = Crown: 12.16 on Coat
+COLOR_TEXT_MUTED     = "#B8B1A8"  # labels, secondary text: 7.21 on Coat
+COLOR_TEXT_FAINT     = "#9E978E"  # help, captions, column headings: 5.30 on Coat, 4.70 on Raised
+COLOR_TEXT_DISABLED  = "#67625B"  # exempt from contrast (WCAG 1.4.3)
+COLOR_FOCUS          = "#E4576A"  # = COLOR_CRIMSON_LINE: focus ring, 4.28 on Coat, 3.80 on Raised
+
+# --- Crimson trim (v3.1, Option A): brand and position, never a state --------------
+COLOR_CRIMSON        = "#A81C32"  # band rule, claw mark (on Crown: 5.80)
+COLOR_CRIMSON_LINE   = "#E4576A"  # selection outline, row and rail marker, tab underline, radio dot, focus
+COLOR_CRIMSON_TEXT   = "#F08A96"  # batch position count ("8 of 16"): 6.40 on Coat
+
+# --- Status families: solid (bar) / soft (tag fill) / text (tag text) ------------------
+COLOR_WAIT_SOFT  = "#33312E"; COLOR_WAIT_TEXT  = "#B8B1A8"
+COLOR_WORK       = "#6E9BCF"; COLOR_WORK_SOFT  = "#1F2A38"; COLOR_WORK_TEXT  = "#9DC0E8"  # Sky
+COLOR_ATTN       = "#C89B3C"; COLOR_ATTN_SOFT  = "#33291A"; COLOR_ATTN_TEXT  = "#E0BF78"  # Lakebed Sand
+COLOR_DONE       = "#4E9E6E"; COLOR_DONE_SOFT  = "#1E2E24"; COLOR_DONE_TEXT  = "#8CCBA2"
+COLOR_FAULT      = "#C0272D"                                                               # Claw Red: solid tag fill only
+COLOR_FAULT_BAR  = "#E0564C"; COLOR_FAULT_SOFT = "#3A1F1D"; COLOR_FAULT_TEXT = "#F08A80"
+
+# --- Geometry (px at 100 % scaling) ----------------------------------------------
+RADIUS_CONTROL = 4    # buttons, inputs, segments, tags, chips
+RADIUS_PANEL   = 8    # panels, dialogs, file slots, diagnostic blocks
+SPACE = (4, 8, 12, 16, 24, 32)   # the only spacing values
+HEIGHT_CONTROL = 32; HEIGHT_COMPACT = 28; HEIGHT_ROW = 40; HEIGHT_BAND = 48
+
+# --- Type (pt for Qt; px = pt * 96 / 72) ----------------------------------------
+FONT_FAMILY = "Segoe UI Variable Text"   # falls back to "Segoe UI" on Windows 10
+FONT_PATH   = "Consolas"                 # file paths only
+PT_TITLE, PT_SECTION, PT_BODY, PT_CAPTION, PT_PATH = 15.0, 12.0, 10.5, 9.0, 9.75  # 20/16/14/12/13 px
+
+# --- Motion (ms); 0 when the Windows animation setting is off ---------------------------
+MOTION_SWITCH_MS = 150
+MOTION_EXPAND_MS = 250

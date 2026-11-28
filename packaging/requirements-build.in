@@ -1,0 +1,7 @@
+# Build inputs for the Windows installer (P-13). Not installed from here:
+# packaging\lock.ps1 compiles this on Windows, with the build's Python, into
+# packaging\requirements-build.lock (exact versions and SHA-256 hashes), and
+# build.ps1 installs only from that lock with --require-hashes --only-binary :all:.
+-r ../requirements.txt
+pyinstaller>=6.10,<7
+pyinstaller-hooks-contrib>=2024.8

@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CAD Convert</title>
+<link rel="icon" href="/favicon.png">
+<style>
+/* hunney_bedjur Desktop UI Design System v3.1, §2.1 tokens.
+   Every colour, radius, height and size below is a token; nothing after this
+   block uses a literal hex value (P1, check 1). */
+:root{
+  /* surfaces */
+  --ground:#1D1C1B; --surface:#262523; --raised:#2F2E2B; --hover:#363431; --row-hover:#2B2A28; --scrim:#141312;
+  /* lines */
+  --hairline:#3B3936; --control-line:#807C75;
+  /* crown band and primary fill */
+  --crown:#EBE4DD; --crown-hover:#F6F1EB; --crown-pressed:#D9D0C6;
+  --on-crown:#1D1C1B; --on-crown-muted:#5C564F; --on-crown-line:#7D766C; --on-crown-ok:#2F7A4E;
+  /* text */
+  --text:#EBE4DD; --muted:#B8B1A8; --faint:#9E978E; --disabled:#67625B; --focus:#E4576A;
+  /* crimson trim: brand and position, never a state (V9) */
+  --crimson:#A81C32; --crimson-line:#E4576A; --crimson-text:#F08A96;
+  /* status families */
+  --wait-soft:#33312E; --wait-text:#B8B1A8;
+  --work:#6E9BCF; --work-soft:#1F2A38; --work-text:#9DC0E8;
+  --attn:#C89B3C; --attn-soft:#33291A; --attn-text:#E0BF78;
+  --done:#4E9E6E; --done-soft:#1E2E24; --done-text:#8CCBA2;
+  --fault:#C0272D; --fault-bar:#E0564C; --fault-soft:#3A1F1D; --fault-text:#F08A80;
+  /* geometry */
+  --r-control:4px; --r-panel:8px; --r-bar:2px;
+  --h-control:32px; --h-compact:28px; --h-row:40px; --h-band:48px;
+  /* type */
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; --font-path:Consolas,"Cascadia Mono",monospace;
+  --fs-title:20px; --fs-section:16px; --fs-body:14px; --fs-caption:12px; --fs-path:13px;
+  /* motion */
+  --motion-switch:150ms; --motion-expand:250ms;
+}
+@media (prefers-reduced-motion: reduce){:root{--motion-switch:0ms;--motion-expand:0ms}}
+
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--ground);color:var(--text);font:var(--fs-body)/20px var(--font);font-variant-numeric:tabular-nums;display:flex;flex-direction:column}
+button{font:inherit;color:inherit}
+:focus{outline:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------------- crown band (§4.1) ---------------- */
+.band{min-height:var(--h-band);background:var(--crown);color:var(--on-crown);display:flex;align-items:center;gap:12px;padding:0 20px 3px;box-shadow:inset 0 -3px 0 var(--crimson);flex:none}
+/* full figure on a 40 px transparent square; fits the 45 px above the rule uncut */
+.band img{height:40px;width:40px;display:block;flex:none}
+.band .name{font-size:var(--fs-section);font-weight:600;line-height:22px}
+.band .claw{display:block}
+.band .spacer{flex:1}
+.band :focus-visible{outline-color:var(--on-crown)}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:var(--h-compact);padding:0 12px;border:1px solid var(--on-crown-line);border-radius:var(--r-control);background:transparent;color:var(--on-crown);font-size:var(--fs-caption);cursor:pointer}
+.chip:hover{background:var(--crown-hover)}
+.chip .dot{width:8px;height:8px;border-radius:50%;background:var(--on-crown-muted)}
+.chip.ok .dot{background:var(--on-crown-ok)} .chip.part .dot{background:var(--attn)}
+.chip .sub{color:var(--on-crown-muted)}
+.iconbtn{min-width:var(--h-control);min-height:var(--h-control);border:1px solid var(--on-crown-line);border-radius:var(--r-control);background:transparent;color:var(--on-crown);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.iconbtn:hover{background:var(--crown-hover)}
+
+/* ---------------- body ---------------- */
+.main{flex:1;min-height:0;display:grid;grid-template-columns:368px 1fr;gap:16px;padding:16px 20px 20px}
+.panel{background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-panel)}
+.setup{padding:16px;display:flex;flex-direction:column;gap:16px;overflow:auto}
+.field{display:flex;flex-direction:column;gap:4px;position:relative}
+.label{font-size:var(--fs-caption);line-height:16px;font-weight:600;color:var(--muted)}
+.help{font-size:var(--fs-caption);line-height:16px;color:var(--faint)}
+.help b{color:var(--muted);font-weight:600}
+.help.err{color:var(--fault-text)}
+.help.attn{color:var(--attn-text)}
+.row{display:flex;gap:8px;align-items:center}
+.sep{height:1px;background:var(--hairline);margin:0 -16px}
+
+input.path,.select{min-height:var(--h-control);min-width:0;flex:1;background:var(--raised);border:1px solid var(--control-line);border-radius:var(--r-control);color:var(--text);padding:0 8px}
+input.path{font:var(--fs-path)/20px var(--font-path)}
+input.path::placeholder{color:var(--faint);font-family:var(--font);font-size:var(--fs-caption)}
+input.path:focus-visible,input.path:focus{outline:none;border-color:var(--crimson-line);box-shadow:inset 0 0 0 1px var(--crimson-line)}
+input.path.err{border-color:var(--fault-bar)}
+input.path:disabled{background:transparent;border-color:var(--hairline);color:var(--muted)}
+.select{display:flex;align-items:center;gap:8px;cursor:pointer;text-align:left;width:100%}
+.select .v{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.select .x{color:var(--faint);font:var(--fs-caption)/16px var(--font-path);white-space:nowrap}
+.select .chev{margin-left:auto;color:var(--muted);flex:none}
+.select:disabled{background:transparent;border-color:var(--hairline);cursor:default}
+.select:disabled .v{color:var(--muted)}
+
+.btn{min-height:var(--h-control);border-radius:var(--r-control);padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--control-line);background:var(--raised);color:var(--text);white-space:nowrap;cursor:pointer}
+.btn:hover{background:var(--hover)} .btn:active{background:var(--surface)}
+.btn.primary{background:var(--crown);border-color:var(--crown);color:var(--on-crown);font-weight:600}
+.btn.primary:hover{background:var(--crown-hover)} .btn.primary:active{background:var(--crown-pressed)}
+.btn:disabled,.btn.primary:disabled{background:var(--surface);border-color:var(--hairline);color:var(--disabled);cursor:default}
+.btn.quiet{background:transparent;border-color:transparent;color:var(--muted)}
+.btn.quiet:hover{background:var(--hover);color:var(--text)} .btn.quiet:active{background:var(--raised)}
+.btn.compact{min-height:var(--h-compact);padding:0 12px;font-size:var(--fs-caption)}
+.btn.wide{width:100%}
+.btn u{text-decoration-thickness:1px;text-underline-offset:2px}
+.dotbtn .dot{width:8px;height:8px;border-radius:50%;background:var(--control-line)}
+.dotbtn[aria-pressed=true] .dot{background:var(--done)}
+.dotbtn{padding:0 12px;flex:1;justify-content:flex-start}
+
+.seg{display:flex;background:var(--raised);border:1px solid var(--control-line);border-radius:var(--r-control);padding:2px;gap:2px}
+.seg button{flex:1;min-height:calc(var(--h-control) - 6px);border:1px solid transparent;border-radius:var(--r-bar);background:transparent;color:var(--muted);cursor:pointer;padding:0 12px;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button[aria-checked=true],.seg button[aria-pressed=true]{background:var(--hover);border-color:var(--crimson-line);color:var(--text);font-weight:600}
+.seg button .n{color:var(--muted);font-weight:400;margin-left:4px}
+.seg button:disabled{color:var(--disabled);cursor:default}
+.seg.inline{display:inline-flex}
+
+/* menu for the format pickers */
+.menu{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:30;background:var(--raised);border:1px solid var(--control-line);border-radius:var(--r-panel);padding:4px 0;max-height:min(520px,calc(100vh - 220px));overflow:auto;display:none}
+.menu.show{display:block}
+.menu .grp{font-size:var(--fs-caption);font-weight:600;color:var(--faint);padding:8px 12px 4px}
+.menu .it{position:relative;display:flex;align-items:center;gap:8px;min-height:var(--h-control);padding:0 12px;cursor:pointer}
+.menu .it:hover,.menu .it.kb{background:var(--hover)}
+.menu .it[aria-selected=true]{font-weight:600}
+.menu .it[aria-selected=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--crimson-line)}
+.menu .it .x{margin-left:auto;color:var(--faint);font:var(--fs-caption)/16px var(--font-path);white-space:nowrap}
+.menu .it .n{color:var(--muted);font-size:var(--fs-caption);font-weight:400;white-space:nowrap}
+.menu .it[aria-disabled=true]{color:var(--disabled);cursor:default}
+.menu .it[aria-disabled=true] .x{color:var(--disabled)}
+.menu .it[aria-disabled=true]:hover{background:transparent}
+.menu .why{font-size:var(--fs-caption);line-height:16px;color:var(--muted);padding:0 12px 8px 12px}
+.menu .why.part{color:var(--attn-text)}
+.menu .it:hover + .why{background:var(--hover)}
+
+/* run panel (replaces the primary button during a run) */
+.runpanel{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--control-line);border-radius:var(--r-panel)}
+.runpanel .pos{font-size:var(--fs-title);line-height:28px;font-weight:600;color:var(--crimson-text)}
+.bar{height:4px;border-radius:var(--r-bar);background:var(--raised);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--work);border-radius:var(--r-bar);transition:width var(--motion-expand)}
+
+/* ---------------- batch column ---------------- */
+.batch{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
+.diag{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-radius:var(--r-panel);background:var(--fault-soft);border:1px solid var(--fault-bar)}
+.diag.attn{background:var(--attn-soft);border-color:var(--attn)}
+.diag .ic{flex:none;color:var(--fault-text);margin-top:2px}
+.diag.attn .ic{color:var(--attn-text)}
+.diag .t{font-weight:600}
+.diag .b{color:var(--muted);font-size:var(--fs-caption);line-height:16px;margin-top:4px}
+.diag .acts{margin-left:auto;display:flex;gap:8px;flex:none}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.toolbar .sum{color:var(--muted);margin-left:auto;font-size:var(--fs-caption)}
+.report{display:flex;align-items:center;gap:8px;font-size:var(--fs-caption);color:var(--muted)}
+.report code{font:var(--fs-caption)/16px var(--font-path);color:var(--text)}
+
+.list{flex:1;min-height:200px;overflow:auto;display:flex;flex-direction:column}
+.thead,.lrow{display:grid;grid-template-columns:minmax(180px,1.3fr) 150px minmax(160px,1.4fr) 64px 84px;align-items:center;column-gap:12px;padding:0 12px 0 16px}
+.thead{position:sticky;top:0;z-index:1;background:var(--surface);min-height:var(--h-control);border-bottom:1px solid var(--hairline);font-size:var(--fs-caption);font-weight:600;color:var(--faint)}
+.item{border-bottom:1px solid var(--hairline);position:relative}
+.item:hover{background:var(--row-hover)}
+.item[aria-selected=true]{background:var(--raised);box-shadow:inset 0 0 0 1px var(--control-line)}
+.item[aria-selected=true]::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--crimson-line)}
+.item:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.lrow{min-height:var(--h-row)}
+.cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cell.file .f{font-weight:400}
+.cell.file .d{color:var(--faint);font-size:var(--fs-caption);margin-left:8px}
+.cell.path{font:var(--fs-caption)/16px var(--font-path);color:var(--muted);direction:rtl;text-align:left}
+.cell.path bdi{direction:ltr;unicode-bidi:isolate}
+.cell.time{color:var(--muted);text-align:right;font-size:var(--fs-caption)}
+.cell.act{text-align:right}
+.rowmsg{padding:0 12px 12px 16px;margin-top:-4px;font-size:var(--fs-caption);line-height:16px;color:var(--fault-text)}
+.rowmsg.attn{color:var(--attn-text)} .rowmsg.wait{color:var(--muted)}
+.empty{padding:32px 24px;color:var(--muted);text-align:center}
+.empty .t{font-weight:600;color:var(--text);margin-bottom:4px}
+
+.tag{display:inline-flex;align-items:center;min-height:20px;padding:0 8px;border-radius:var(--r-control);font-size:var(--fs-caption);font-weight:600;white-space:nowrap}
+.f-wait{background:var(--wait-soft);color:var(--wait-text)}
+.f-work{background:var(--work-soft);color:var(--work-text)}
+.f-attn{background:var(--attn-soft);color:var(--attn-text)}
+.f-done{background:var(--done-soft);color:var(--done-text)}
+.f-fault{background:var(--fault);color:var(--crown)}
+
+/* ---------------- settings dialog ---------------- */
+.scrim{position:fixed;inset:0;background:color-mix(in srgb,var(--scrim) 82%,transparent);z-index:50;display:none;align-items:center;justify-content:center;padding:24px}
+.scrim.show{display:flex}
+.dialog{width:880px;max-width:100%;height:600px;max-height:100%;background:var(--surface);border:1px solid var(--hairline);border-radius:var(--r-panel);display:flex;flex-direction:column;overflow:hidden}
+.dhead{padding:16px 24px;border-bottom:1px solid var(--hairline);font-size:var(--fs-title);line-height:28px;font-weight:600}
+.dmain{flex:1;display:flex;min-height:0}
+.rail{width:200px;flex:none;border-right:1px solid var(--hairline);padding:8px;display:flex;flex-direction:column;gap:4px}
+.rail button{position:relative;text-align:left;min-height:var(--h-control);padding:0 12px;border:0;border-radius:var(--r-control);background:transparent;color:var(--muted);cursor:pointer}
+.rail button:hover{background:var(--hover);color:var(--text)}
+.rail button[aria-selected=true]{background:var(--raised);color:var(--text);font-weight:600}
+.rail button[aria-selected=true]::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:var(--r-bar);background:var(--crimson-line)}
+.page{flex:1;overflow:auto;padding:16px 24px}
+.page h2{margin:0;font-size:var(--fs-section);line-height:22px;font-weight:600}
+.page .lead{color:var(--faint);font-size:var(--fs-caption);margin:4px 0 8px}
+.srow{display:flex;align-items:center;gap:24px;padding:12px 0;border-bottom:1px solid var(--hairline)}
+.srow:last-child{border-bottom:0}
+.srow .l{flex:1} .srow .a{color:var(--text)}
+.srow .ctl{width:300px;display:flex;justify-content:flex-end;flex:none}
+.srow.stack{flex-direction:column;align-items:stretch;gap:8px}
+select.native{min-height:var(--h-control);width:100%;background:var(--raised);border:1px solid var(--control-line);border-radius:var(--r-control);color:var(--text);padding:0 8px;font:inherit}
+select.native option{background:var(--raised);color:var(--text)}
+input.num{min-height:var(--h-control);width:96px;background:var(--raised);border:1px solid var(--control-line);border-radius:var(--r-control);color:var(--text);padding:0 8px;font:inherit;text-align:right}
+input.num:focus{border-color:var(--crimson-line);box-shadow:inset 0 0 0 1px var(--crimson-line)}
+.switch{width:40px;height:24px;border:0;padding:2px 0;background:transparent;cursor:pointer;flex:none}
+.switch span{display:block;width:40px;height:20px;border-radius:10px;background:var(--raised);border:1px solid var(--control-line);position:relative;transition:background var(--motion-switch)}
+.switch span::after{content:"";position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:var(--muted);transition:left var(--motion-switch)}
+.switch[aria-checked=true] span{background:var(--crown);border-color:var(--crown)}
+.switch[aria-checked=true] span::after{left:23px;background:var(--ground)}
+.cards{display:flex;flex-direction:column;gap:8px}
+.card{display:flex;gap:12px;align-items:flex-start;text-align:left;padding:8px 12px;border:1px solid var(--control-line);border-radius:var(--r-control);background:var(--raised);cursor:pointer;width:100%}
+.card:hover{background:var(--hover)}
+.card .rd{width:16px;height:16px;border-radius:50%;border:1px solid var(--control-line);flex:none;margin-top:2px;display:flex;align-items:center;justify-content:center}
+.card[aria-checked=true]{border-color:var(--crimson-line);box-shadow:inset 0 0 0 1px var(--crimson-line)}
+.card[aria-checked=true] .rd{border-color:var(--crimson-line)}
+.card[aria-checked=true] .rd::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--crimson-line)}
+.card .tt{font-weight:600} .card .bb{color:var(--faint);font-size:var(--fs-caption);line-height:16px}
+.kv{font:var(--fs-caption)/16px var(--font-path);color:var(--muted);word-break:break-all}
+.dfoot{padding:12px 24px;border-top:1px solid var(--hairline);display:flex;justify-content:flex-end;gap:8px}
+.thead .r{text-align:right}
+.help.gap{margin-top:8px}
+#s_ap{width:240px}
+
+@media (forced-colors: active){
+  .band{box-shadow:none;border-bottom:3px solid CanvasText}
+  .item[aria-selected=true]::before,.rail button[aria-selected=true]::before,.menu .it[aria-selected=true]::before{background:Highlight}
+  .tag{border:1px solid CanvasText}
+}
+</style>
+</head>
+<body>
+<header class="band">
+  <img id="logo" src="/logo.png" srcset="/logo.png 1x, /logo@2x.png 2x" alt="">
+  <span class="name">CAD Convert</span>
+  <svg class="claw" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true"><g fill="var(--crimson)">
+    <path d="M7.6 0.6 L9 1.3 L1.6 13.6 L0.4 13.2 Z"/><path d="M13.2 1.6 L14.6 2.3 L6.6 15.6 L5.4 15.1 Z"/><path d="M18.4 3.6 L19.6 4.3 L12.6 15.2 L11.5 14.7 Z"/></g></svg>
+  <span class="spacer"></span>
+  <button class="chip" id="chip" type="button" aria-describedby="chipdesc"><span class="dot"></span><span><span id="chiptext">SOLIDWORKS</span><span class="sub" id="chipsub"></span></span></button>
+  <span class="sr" id="chipdesc">Opens the SOLIDWORKS settings</span>
+  <button class="iconbtn" id="gear" type="button" aria-label="Settings (Ctrl+,)" title="Settings (Ctrl+,)">
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.9 0h2.2l.4 2.1c.5.2.9.4 1.3.7l2-.8 1.1 1.9-1.6 1.4c.1.5.1 1 0 1.5l1.6 1.4-1.1 1.9-2-.8c-.4.3-.8.5-1.3.7L9.1 12H6.9l-.4-2.1c-.5-.2-.9-.4-1.3-.7l-2 .8-1.1-1.9 1.6-1.4a4 4 0 0 1 0-1.5L2.1 3.8l1.1-1.9 2 .8c.4-.3.8-.5 1.3-.7zM8 4a2 2 0 1 0 0 4 2 2 0 0 0 0-4z" transform="translate(0 2)"/></svg>
+  </button>
+</header>
+
+<main class="main">
+  <!-- setup -->
+  <section class="panel setup" aria-label="Batch setup">
+    <div class="field">
+      <label class="label" for="src">Source folder</label>
+      <div class="row"><input class="path" id="src" spellcheck="false" title="Source folder" placeholder="Folder with the files to convert"><button class="btn" id="srcbrowse" type="button">Browse</button></div>
+      <div class="help" id="srchelp"></div>
+    </div>
+    <div class="row" role="group" aria-label="Folder options">
+      <button class="btn dotbtn" id="subs" type="button" aria-pressed="true"><span class="dot"></span>Include subfolders</button>
+      <button class="btn dotbtn" id="mirror" type="button" aria-pressed="true"><span class="dot"></span>Keep folder tree</button>
+    </div>
+    <div class="sep"></div>
+    <div class="field">
+      <span class="label" id="fromlbl">Convert from</span>
+      <button class="select" id="from" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="fromlbl from"><span class="v" id="fromv"></span><span class="x" id="fromx"></span><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <div class="menu" id="frommenu" role="listbox" aria-labelledby="fromlbl"></div>
+    </div>
+    <div class="field">
+      <span class="label" id="tolbl">Convert to</span>
+      <button class="select" id="to" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="tolbl to"><span class="v" id="tov"></span><span class="x" id="tox"></span><svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+      <div class="menu" id="tomenu" role="listbox" aria-labelledby="tolbl"></div>
+      <div class="help" id="tohelp"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="field">
+      <label class="label" for="dst">Save to</label>
+      <div class="row"><input class="path" id="dst" spellcheck="false" placeholder="Folder for the converted files"><button class="btn" id="dstbrowse" type="button">Browse</button></div>
+      <div class="help" id="dsthelp"></div>
+    </div>
+    <div class="field">
+      <span class="label" id="exlbl">If the output already exists</span>
+      <div class="seg" role="radiogroup" aria-labelledby="exlbl" id="existing">
+        <button type="button" role="radio" data-v="skip">Skip</button>
+        <button type="button" role="radio" data-v="overwrite">Replace</button>
+        <button type="button" role="radio" data-v="rename">Keep both</button>
+      </div>
+    </div>
+    <div id="action"></div>
+  </section>
+
+  <!-- batch -->
+  <section class="batch" aria-label="Batch">
+    <div id="diags"></div>
+    <div class="toolbar">
+      <div class="seg inline" role="group" aria-label="Show" id="filter">
+        <button type="button" data-f="all" aria-pressed="true">All<span class="n" id="nall"></span></button>
+        <button type="button" data-f="issues" aria-pressed="false">Issues<span class="n" id="nissues"></span></button>
+        <button type="button" data-f="converted" aria-pressed="false">Converted<span class="n" id="nconv"></span></button>
+      </div>
+      <span class="report" id="report"></span>
+      <span class="sum" id="sum"></span>
+    </div>
+    <div class="panel list" id="list">
+      <div class="thead" aria-hidden="true"><span>File</span><span>Status</span><span>Output</span><span class="r">Time</span><span></span></div>
+      <div id="rows" role="listbox" aria-label="Files in this batch" tabindex="0"></div>
+    </div>
+  </section>
+</main>
+
+<div class="scrim" id="scrim">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dtitle">
+    <div class="dhead" id="dtitle">Settings</div>
+    <div class="dmain">
+      <div class="rail" role="tablist" aria-orientation="vertical">
+        <button role="tab" data-p="sw" aria-selected="true">SOLIDWORKS</button>
+        <button role="tab" data-p="imp" aria-selected="false">Import</button>
+        <button role="tab" data-p="exp" aria-selected="false">Export</button>
+        <button role="tab" data-p="rep" aria-selected="false">Report</button>
+        <button role="tab" data-p="gen" aria-selected="false">General</button>
+      </div>
+      <div class="page">
+        <div class="pg" data-pg="sw" role="tabpanel">
+          <h2>SOLIDWORKS</h2><div class="lead">Which SOLIDWORKS converts the files, and how it is run.</div>
+          <div class="srow"><div class="l"><label class="a" for="s_prog">Release</label><div class="help">A run uses the SOLIDWORKS that is already open. If none is open, this release is started.</div></div>
+            <div class="ctl"><select class="native" id="s_prog"></select></div></div>
+          <div class="srow"><div class="l"><div class="a" id="l_show">Show the SOLIDWORKS window</div><div class="help">On by default. Off runs SOLIDWORKS hidden when CAD Convert starts it. Image exports always show it.</div></div>
+            <div class="ctl"><button class="switch" role="switch" id="s_show" aria-labelledby="l_show"><span></span></button></div></div>
+          <div class="srow"><div class="l"><div class="a" id="l_fast">Fast mode</div><div class="help">Hides each document and pauses redraws while converting. Off by default: it was on when SOLIDWORKS 2026 crashed on every file in v0.2.0.</div></div>
+            <div class="ctl"><button class="switch" role="switch" id="s_fast" aria-labelledby="l_fast"><span></span></button></div></div>
+          <div class="srow"><div class="l"><label class="a" for="s_restart">Restart SOLIDWORKS after</label><div class="help">Files. Frees memory on long batches. Only applies when CAD Convert started SOLIDWORKS; a session you opened is never restarted or closed. 0 turns it off.</div></div>
+            <div class="ctl"><input class="num" id="s_restart" type="number" min="0" max="10000"></div></div>
+        </div>
+        <div class="pg" data-pg="imp" role="tabpanel" hidden>
+          <h2>Import</h2><div class="lead">How files from other programs are brought in.</div>
+          <div class="srow stack"><div class="l"><div class="a" id="l_mesh">Open mesh files (STL, OBJ, OFF, PLY, 3MF, VRML) as</div><div class="help">Graphics bodies cannot be saved to STEP, IGES, Parasolid or ACIS.</div></div>
+            <div class="cards" role="radiogroup" aria-labelledby="l_mesh" data-radio="mesh_import_as">
+              <button class="card" role="radio" data-v="solid"><span class="rd"></span><span><span class="tt">Solid body</span><br><span class="bb">Saves to every 3D format. Large meshes import slowly.</span></span></button>
+              <button class="card" role="radio" data-v="surface"><span class="rd"></span><span><span class="tt">Surface body</span><br><span class="bb">For open meshes that do not close into a solid.</span></span></button>
+              <button class="card" role="radio" data-v="graphics"><span class="rd"></span><span><span class="tt">Graphics body</span><br><span class="bb">Fastest. Mesh, image and eDrawings outputs only.</span></span></button>
+            </div></div>
+          <div class="srow"><div class="l"><div class="a" id="l_ic">Use 3D Interconnect</div><div class="help">On: CATIA, Creo, Inventor, NX, Solid Edge and JT files stay linked to the original and come in without features. Off: the classic translators are used.</div></div>
+            <div class="ctl"><button class="switch" role="switch" id="s_ic" aria-labelledby="l_ic"><span></span></button></div></div>
+        </div>
+        <div class="pg" data-pg="exp" role="tabpanel" hidden>
+          <h2>Export</h2><div class="lead">Options SOLIDWORKS applies when it saves.</div>
+          <div class="srow"><div class="l"><div class="a" id="l_ap">STEP application protocol</div><div class="help">AP214 keeps colours and layers. AP203 suits older systems. SOLIDWORKS writes AP242 only through MBD, so it is not offered here.</div></div>
+            <div class="ctl"><div class="seg" role="radiogroup" aria-labelledby="l_ap" id="s_ap"></div></div></div>
+          <div class="srow stack"><div class="l"><div class="a" id="l_dxf">Drawings with several sheets, to DXF or DWG</div><div class="help">One file per sheet is named after the drawing and the sheet, as in <b>frame-Sheet2.dxf</b>. A drawing's sheets are saved together: if one fails, none is written.</div></div>
+            <div class="cards" role="radiogroup" aria-labelledby="l_dxf" data-radio="dxf_sheets">
+              <button class="card" role="radio" data-v="separate"><span class="rd"></span><span><span class="tt">One file per sheet</span><br><span class="bb">Each sheet becomes its own DXF or DWG.</span></span></button>
+              <button class="card" role="radio" data-v="one_file"><span class="rd"></span><span><span class="tt">All sheets in one file</span><br><span class="bb">One file, with the sheets as layouts.</span></span></button>
+              <button class="card" role="radio" data-v="active"><span class="rd"></span><span><span class="tt">Active sheet only</span><br><span class="bb">The sheet the drawing was last saved on.</span></span></button>
+            </div></div>
+          <div class="srow"><div class="l"><div class="a">Drawings to PDF</div><div class="help">Every sheet, in order, in one PDF.</div></div><div class="ctl help">Always</div></div>
+        </div>
+        <div class="pg" data-pg="rep" role="tabpanel" hidden>
+          <h2>Report</h2><div class="lead">The record each batch leaves in the destination folder.</div>
+          <div class="srow"><div class="l"><div class="a" id="l_rep">Write a CSV report</div><div class="help">One row per file: status, output path, time taken and any error.</div></div>
+            <div class="ctl"><button class="switch" role="switch" id="s_rep" aria-labelledby="l_rep"><span></span></button></div></div>
+        </div>
+        <div class="pg" data-pg="gen" role="tabpanel" hidden>
+          <h2>General</h2><div class="lead">Version, and where CAD Convert keeps its files.</div>
+          <div class="srow"><div class="l"><div class="a">Version</div><div class="kv" id="g_ver"></div></div></div>
+          <div class="srow"><div class="l"><div class="a">Settings file</div><div class="kv" id="g_set"></div></div><div class="ctl"><button class="btn compact" data-openp="settings" data-select="1">Show in folder</button></div></div>
+          <div class="srow"><div class="l"><div class="a">Log file</div><div class="kv" id="g_log"></div><div class="help">Every SOLIDWORKS call is recorded here. Send it when a batch fails.</div></div><div class="ctl"><button class="btn compact" data-openp="log">Open log</button></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="dfoot"><button class="btn" id="scancel" type="button">Cancel</button><button class="btn primary" id="ssave" type="button">Save settings</button></div>
+  </div>
+</div>
+<div class="sr" aria-live="polite" id="live"></div>
+
+<script>
+"use strict";
+// Timing, one place (M8). ms unless named otherwise.
+const POLL_IDLE_MS = 1500;      // between state polls while idle
+const POLL_RUN_MS = 600;        // between state polls during a run
+const BOOT_RETRY_MS = 500;      // between start-up attempts to reach the server
+const BOOT_TRIES = 40;          // start-up attempts before the window says the server is not answering
+const POLL_FAIL_LIMIT = 3;      // failed polls in a row before the window says the server has gone (CC-28)
+{ // the logo is not MIT-licensed; a fork may remove its files and keep a clean band
+  const lg = document.getElementById("logo");
+  lg.addEventListener("error", () => { lg.hidden = true; });
+  if (lg.complete && lg.naturalWidth === 0) lg.hidden = true;
+}
+const TOKEN = (() => {   // per-launch token: kept for reloads, then removed from the address (CC-18)
+  let t = new URLSearchParams(location.search).get("t") || "";
+  try { if (t) sessionStorage.setItem("cc_t", t); else t = sessionStorage.getItem("cc_t") || ""; } catch (e) {}
+  try { if (location.search) history.replaceState(null, "", "/"); } catch (e) {}
+  return t;
+})();
+const $ = id => document.getElementById(id);
+let META = null, S = null, PAIRS = {}, FILTER = "all", stopping = false, SEL = null, lastPhase = null, lastFailed = 0, GONE = false;
+const dismissed = new Set();
+
+async function api(path, body) {
+  const opt = {headers: {"X-Token": TOKEN}};
+  if (body !== undefined) { opt.method = "POST"; opt.body = JSON.stringify(body); opt.headers["Content-Type"] = "application/json"; }
+  const r = await fetch(path, opt); const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+// Errors from an action stay on screen as a diagnostic block until dismissed
+// (spec v3.1 §1: nothing important happens outside its row or block).
+let LOCAL = null;   // {kind, title, body}
+const FAILED = {"/api/run": "The batch could not start.", "/api/retry": "The file could not be retried.",
+  "/api/settings": "The change was not saved.", "/api/browse": "The folder dialog could not open.",
+  "/api/stop": "The batch could not be stopped.", "/api/rescan": "The folder could not be read again.",
+  "/api/open": "The file could not be opened."};
+function report(title, body, kind){ LOCAL = {kind: kind || "fault", title, body: body || ""}; dismissed.delete("local"); if (S) render(); announce(title + " " + (body || "")); }
+async function act(path, body){ try { const st = await api(path, body); if (st && st.phase) { LOCAL = null; await apply(st); } return st; } catch(e){ report(FAILED[path] || "That did not work.", e.message); } }
+function openFile(body){ api("/api/open", body).catch(e => report(FAILED["/api/open"], e.message)); }
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const inFmt = k => META.inputs.find(f => f.key === k), outFmt = k => META.outputs.find(f => f.key === k);
+const busy = () => S && S.phase === "running";
+const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + "s")}`;
+function size(n){ if(!n) return "0 KB"; const u=["B","KB","MB","GB","TB"]; let i=0; while(n>=1024&&i<4){n/=1024;i++;} return `${n.toFixed(i?1:0)} ${u[i]}`; }
+function clock(s){ s=Math.round(s); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
+function announce(t){ $("live").textContent = t; }
+
+/* ---------------- format menus ---------------- */
+function closeMenus(){ document.querySelectorAll(".menu").forEach(m=>m.classList.remove("show")); document.querySelectorAll(".select").forEach(b=>b.setAttribute("aria-expanded","false")); }
+document.addEventListener("click", e => { if (!e.target.closest(".field")) closeMenus(); });
+function fromMenu(){
+  const c = (S.detect && S.detect.counts) || {};
+  const item = f => `<div class="it" role="option" data-k="${f.key}" aria-selected="${f.key===S.settings.source_format}">
+    ${esc(f.label)}${c[f.key]?`<span class="n">${plural(c[f.key],"file")}</span>`:""}<span class="x">${esc(f.exts.join(" "))}</span></div>`;
+  let h = "";
+  const found = META.inputs.filter(f=>c[f.key]);
+  if (found.length) h += `<div class="grp">In this folder</div>` + found.map(item).join("");
+  for (const g of [...new Set(META.inputs.map(f=>f.group))]) {
+    const l = META.inputs.filter(f=>f.group===g && !c[f.key]); if (l.length) h += `<div class="grp">${esc(g)}</div>` + l.map(item).join("");
+  }
+  return h;
+}
+function toMenu(){
+  let h = "";
+  for (const g of [...new Set(META.outputs.map(o=>o.group))]) {
+    h += `<div class="grp">${esc(g)}</div>`;
+    for (const o of META.outputs.filter(o=>o.group===g)) {
+      const p = PAIRS[o.key] || {ok:true, why:""};
+      h += `<div class="it" role="option" data-k="${o.key}" aria-selected="${o.key===S.settings.target_format}" aria-disabled="${!p.ok}">${esc(o.label)}<span class="x">${esc(o.ext)}</span></div>`;
+      if (p.why) h += `<div class="why ${p.ok?"part":""}">${esc(p.why)}</div>`;
+    }
+  }
+  return h;
+}
+function openMenu(btn, menu, build, key){
+  if (busy()) return;
+  const show = !$(menu).classList.contains("show"); closeMenus();
+  if (!show) return;
+  $(menu).innerHTML = build(); $(menu).classList.add("show"); $(btn).setAttribute("aria-expanded","true");
+  const sel = $(menu).querySelector('[aria-selected=true]'); if (sel) { sel.scrollIntoView({block:"center"}); sel.classList.add("kb"); }
+  $(menu).querySelectorAll(".it").forEach(el => el.onclick = () => pick(el, key, btn));
+}
+async function pick(el, key, btn){
+  if (el.getAttribute("aria-disabled") === "true") return;
+  closeMenus(); $(btn).focus(); await act("/api/settings", {[key]: el.dataset.k});
+}
+function menuKeys(btn, menu, key){
+  $(btn).addEventListener("keydown", e => {
+    const m = $(menu);
+    if (!m.classList.contains("show")) { if (["ArrowDown","Enter"," "].includes(e.key)) { e.preventDefault(); $(btn).click(); } return; }
+    const items = [...m.querySelectorAll('.it:not([aria-disabled=true])')]; let i = items.findIndex(x=>x.classList.contains("kb"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (i>=0) items[i].classList.remove("kb");
+      i = Math.max(0, Math.min(items.length-1, i + (e.key==="ArrowDown"?1:-1))); items[i].classList.add("kb"); items[i].scrollIntoView({block:"nearest"}); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (i>=0) pick(items[i], key, btn); }
+    else if (e.key === "Escape" || e.key === "Tab") closeMenus();
+  });
+}
+$("from").onclick = () => openMenu("from","frommenu",fromMenu,"source_format");
+$("to").onclick = () => openMenu("to","tomenu",toMenu,"target_format");
+menuKeys("from","frommenu","source_format"); menuKeys("to","tomenu","target_format");
+
+/* ---------------- folders and options ---------------- */
+function bindPath(input, key){
+  const commit = async () => { const v = $(input).value.trim().replace(/^"|"$/g,""); if (v !== (S.settings[key]||"")) await act("/api/settings", {[key]: v}); };
+  $(input).addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); commit(); } });
+  $(input).addEventListener("blur", commit);
+}
+bindPath("src","source_dir"); bindPath("dst","dest_dir");
+async function browse(which){ if (!META.windows) { report("The folder dialog needs Windows.", "Type the path and press Enter.", "attn"); return; } await act("/api/browse", {which}); }
+$("srcbrowse").onclick = () => browse("source"); $("dstbrowse").onclick = () => browse("dest");
+$("subs").onclick = () => act("/api/settings", {recursive: !S.settings.recursive});
+$("mirror").onclick = () => act("/api/settings", {mirror_tree: !S.settings.mirror_tree});
+$("existing").querySelectorAll("button").forEach(b => b.onclick = () => act("/api/settings", {existing: b.dataset.v}));
+$("filter").querySelectorAll("button").forEach(b => b.onclick = () => { FILTER = b.dataset.f; renderRows(); renderFilter(); });
+$("chip").onclick = () => openSettings("sw"); $("gear").onclick = () => openSettings();
+
+async function primary(){
+  if (busy()) { stopping = true; render(); await act("/api/stop", {}); return; }
+  stopping = false;
+  if (S.phase === "done" || S.phase === "stopped") { await act("/api/rescan", {}); return; }
+  await act("/api/run", {});
+}
+document.addEventListener("keydown", e => {
+  if (e.ctrlKey && e.key === ",") { e.preventDefault(); openSettings(); }
+  else if (e.ctrlKey && e.key === "Enter" && !$("scrim").classList.contains("show")) { e.preventDefault(); const b = $("primary"); if (b && !b.disabled) primary(); }
+  else if (e.key === "Escape") { if ($("scrim").classList.contains("show")) closeSettings(); else closeMenus(); }
+  else if (e.key === "F6" && !$("scrim").classList.contains("show")) { e.preventDefault(); cycleRegion(e.shiftKey ? -1 : 1); }
+});
+function cycleRegion(dir){
+  const regions = [document.querySelector(".band"), document.querySelector(".setup"), $("list")];
+  const now = regions.findIndex(r => r.contains(document.activeElement));
+  const next = regions[(now + dir + regions.length) % regions.length];
+  const target = next === $("list") ? ($("rows").querySelector('.item[aria-selected=true]') || $("rows"))
+    : next.querySelector("button:not([disabled]),input:not([disabled])");
+  if (target) target.focus();
+}
+window.addEventListener("beforeunload", e => { if (busy()) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------------- render ---------------- */
+async function apply(st){
+  const fmtChanged = !S || S.settings.source_format !== st.settings.source_format;
+  S = st;
+  if (fmtChanged) PAIRS = await api("/api/pairs");
+  if (S.phase === "running" && S.counts.failed > lastFailed) {
+    const f = S.rows.filter(r => r.family === "fault").pop();
+    announce(f ? `${f.file} failed. ${f.message}` : `${plural(S.counts.failed, "file")} failed.`);
+  }
+  lastFailed = S.phase === "running" ? S.counts.failed : 0;
+  if (lastPhase !== S.phase) {
+    if (S.phase === "running") announce("Batch started.");
+    if (lastPhase === "running" && !document.hasFocus()) attention();
+    if (lastPhase === "running") announce(S.phase === "stopped" ? "Batch stopped." : `Batch finished. ${S.counts.converted} converted, ${S.counts.failed} failed.`);
+    lastPhase = S.phase;
+  }
+  render();
+}
+// A finished batch in a background window marks the title until the window is
+// focused again; Windows shows the change on the taskbar button (spec §9).
+let FLAG = "";
+function attention(){ FLAG = S.phase === "stopped" ? "Stopped: " : "Finished: "; render(); }
+window.addEventListener("focus", () => { if (FLAG) { FLAG = ""; render(); } });
+function render(){
+  const s = S.settings, run = busy(), fi = inFmt(s.source_format), fo = outFmt(s.target_format);
+  const folderName = (s.source_dir || "").split(/[\\/]/).filter(Boolean).pop();
+  document.title = FLAG + (folderName ? `CAD Convert — ${folderName}` : "CAD Convert");
+
+  // status chip (§4.1): what and where
+  const chip = $("chip"); chip.className = "chip";
+  const rel = (S.releases.find(r => r[0] === s.prog_id) || S.releases[0] || [null, "SOLIDWORKS"])[1];
+  if (run && S.session) { chip.classList.add("ok"); $("chiptext").textContent = S.session; $("chipsub").textContent = ""; }
+  else if (run) { chip.classList.add("part"); $("chiptext").textContent = rel; $("chipsub").textContent = ", starting"; }
+  else if (S.error) { $("chiptext").textContent = rel; $("chipsub").textContent = ", not running"; }
+  else { $("chiptext").textContent = rel; $("chipsub").textContent = ", starts on Convert"; }
+
+  // source
+  const src = $("src"); if (document.activeElement !== src) { src.value = s.source_dir || ""; src.scrollLeft = src.scrollWidth; } src.disabled = run; $("srcbrowse").disabled = run;
+  const d = S.detect || {}, c = (d.counts || {})[s.source_format] || 0, sh = $("srchelp");
+  src.classList.remove("err"); sh.className = "help";
+  if (!s.source_dir) sh.textContent = "Choose the folder that holds the files.";
+  else if (S.scanning) sh.textContent = "Reading the folder.";
+  else if (!d.counts) { sh.textContent = "This folder was not found. Check the path or choose it with Browse."; sh.className = "help err"; src.classList.add("err"); }
+  else if (!c) {
+    const others = Object.entries(d.counts).filter(([k]) => inFmt(k)).slice(0, 3).map(([k,n]) => `${n} ${inFmt(k).label}`);
+    sh.innerHTML = others.length ? `No ${esc(fi.label)} files here. This folder has ${esc(others.join(", "))}; pick one under Convert from.` : "No CAD files in this folder.";
+    sh.className = "help attn";
+  } else sh.innerHTML = `Found <b>${plural(c, fi.label + " file")}</b> in ${plural(d.folders[s.source_format], "folder")}, ${size(d.sizes[s.source_format])}.`;
+  $("subs").setAttribute("aria-pressed", s.recursive); $("subs").disabled = run;
+  $("mirror").setAttribute("aria-pressed", s.mirror_tree && s.recursive); $("mirror").disabled = run || !s.recursive;
+
+  // formats
+  $("fromv").textContent = fi.label; $("fromx").textContent = fi.exts.join(" ");
+  $("tov").textContent = fo.label; $("tox").textContent = fo.ext;
+  $("from").disabled = run; $("to").disabled = run;
+  const pr = PAIRS[s.target_format]; $("tohelp").textContent = pr && pr.why ? pr.why : (fo.note || ""); $("tohelp").className = pr && pr.why ? "help attn" : "help";
+
+  // destination
+  const dst = $("dst"); if (document.activeElement !== dst) { dst.value = s.dest_dir || ""; dst.scrollLeft = dst.scrollWidth; } dst.disabled = run; $("dstbrowse").disabled = run;
+  const exist = S.rows.filter(r => r.status === "skipped" || /exist/.test(r.message)).length;
+  let dh = !s.dest_dir ? "Choose where the converted files go." : (s.mirror_tree && s.recursive ? "Subfolders of the source are recreated here." : "Every output goes straight into this folder.");
+  if (s.dest_dir && exist && S.phase === "idle") dh += ` ${plural(exist, "output")} already ${exist===1?"exists":"exist"}.`;
+  $("dsthelp").textContent = dh;
+  $("existing").querySelectorAll("button").forEach(b => { b.setAttribute("aria-checked", b.dataset.v === s.existing); b.disabled = run; });
+
+  // primary action / run panel (V1: one Crown button, none during a run)
+  const n = S.queued, a = $("action");
+  if (run) {
+    const total = S.counts.all, pos = S.position, pct = total ? 100 * S.finished / total : 0;
+    a.innerHTML = `<div class="runpanel" role="status" aria-label="Batch progress">
+      <div class="help">Converting</div>
+      <div class="pos">${pos} of ${total}</div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      <div class="help">Elapsed ${clock(S.elapsed)}.${S.estimate ? " " + esc(S.estimate) : ""}</div>
+      <button class="btn wide" id="primary" type="button" ${stopping ? "disabled" : ""}>${stopping ? "Stopping after this file" : "Stop after this file"}</button></div>`;
+  } else if (S.phase === "done" || S.phase === "stopped") {
+    a.innerHTML = `<button class="btn primary wide" id="primary" type="button" accesskey="c"><span>S<u>c</u>an the folder again</span></button>
+      <div class="help gap">Files already converted are skipped, so a second run picks up only what is left.</div>`;
+  } else {
+    const why = S.scanning ? "Reading the folder." : !s.source_dir ? "Choose a source folder first." : !s.dest_dir ? "Choose where to save the files first." : !n ? (S.rows.length ? "Every output already exists. Change the rule above to convert them again." : "No files to convert.") : "";
+    a.innerHTML = `<button class="btn primary wide" id="primary" type="button" accesskey="c" ${n && s.dest_dir ? "" : "disabled"}><span><u>C</u>onvert ${plural(n, "file")}</span></button>
+      ${why ? `<div class="help gap">${esc(why)}</div>` : ""}`;
+  }
+  $("primary").onclick = primary;
+
+  // diagnostic blocks (§5.1): fault, crash note, notice
+  let dg = "";
+  if (GONE) dg += diag("fault", "CAD Convert is not answering.", "Close this window and start CAD Convert again. Your settings are kept.", "gone");
+  if (LOCAL && !dismissed.has("local")) dg += diag(LOCAL.kind, LOCAL.title, LOCAL.body, "local");
+  if (S.error && !dismissed.has("err:" + S.error.title)) dg += diag("fault", S.error.title, S.error.body, "err");
+  if (S.crashes.length && !dismissed.has("crash:" + S.crashes.join("|")) && !(S.error && /in a row/.test(S.error.title))) dg += diag("attn",
+      `SOLIDWORKS stopped responding on ${S.crashes.length === 1 ? S.crashes[0] : plural(S.crashes.length, "file")} and was restarted.`,
+      "Those files are marked failed and the rest of the batch carried on. Retry them once the batch ends.", "crash");
+  if (S.notice && !dismissed.has(S.notice)) dg += diag("attn", S.notice, "Convert from was set to the format this folder holds. Change it if that is not what you want.", "notice");
+  for (const n of (S.attention || [])) { const k = `att:${n.key}:${n.title}`; if (!dismissed.has(k)) dg += diag("attn", n.title, n.body, k); }
+  $("diags").innerHTML = dg; $("diags").style.display = dg ? "" : "none";
+  $("diags").querySelectorAll("[data-dismiss]").forEach(b => b.onclick = () => { if (b.dataset.dismiss === "notice") dismissed.add(S.notice); if (b.dataset.dismiss === "err") dismissed.add("err:" + S.error.title); if (b.dataset.dismiss === "crash") dismissed.add("crash:" + S.crashes.join("|")); if (b.dataset.dismiss === "local") { dismissed.add("local"); LOCAL = null; } if (b.dataset.dismiss.startsWith("att:")) dismissed.add(b.dataset.dismiss); render(); });
+  $("diags").querySelectorAll("[data-openlog]").forEach(b => b.onclick = () => openFile({what: "log"}));
+
+  // toolbar
+  renderFilter();
+  const rp = $("report");
+  if (S.report) { rp.innerHTML = `Report <code>${esc(S.report.split(/[\\/]/).pop())}</code> <button class="btn quiet compact" id="openrep" type="button">Show in folder</button>`;
+    $("openrep").onclick = () => openFile({what: "report", select: true}); }
+  else rp.innerHTML = "";
+  let sum = `${fi.label} to ${fo.label}`;
+  if (["step","stp"].includes(fo.key)) sum += `, AP${(S.in_effect && S.in_effect.step_ap) || s.step_ap}`;   // read back after a run (M5)
+  if (fi.group === "Mesh") sum += `, mesh opened as ${s.mesh_import_as} bodies`;
+  $("sum").textContent = sum;
+  renderRows();
+}
+function diag(kind, title, body, key){
+  const icon = `<svg class="ic" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1 15 14H1zM7.3 6v4h1.4V6zm0 5.2v1.4h1.4v-1.4z"/></svg>`;
+  const acts = (key === "err" ? `<button class="btn compact" data-openlog="1" type="button">Open log</button>` : "") +
+               (key === "gone" ? "" : `<button class="btn quiet compact" data-dismiss="${esc(key)}" type="button">Dismiss</button>`);
+  return `<div class="diag ${kind === "attn" ? "attn" : ""}" role="${kind === "attn" ? "status" : "alert"}">${icon}
+    <div><div class="t">${esc(title)}</div><div class="b">${esc(body)}</div></div><div class="acts">${acts}</div></div>`;
+}
+function renderFilter(){
+  const c = S.counts;
+  $("nall").textContent = c.all; $("nissues").textContent = c.issues; $("nconv").textContent = c.converted;
+  $("filter").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.f === FILTER));
+}
+function renderRows(){
+  const s = S.settings;
+  let rows = S.rows;
+  if (FILTER === "issues") rows = rows.filter(r => r.family === "fault" || r.family === "attn");
+  if (FILTER === "converted") rows = rows.filter(r => r.status === "done");
+  let h = "";
+  for (const r of rows) {
+    let act = "";
+    if (r.retry) act = `<button class="btn compact" data-retry="${r.i}" type="button" ${busy() ? "disabled" : ""}>Retry</button>`;
+    else if (r.open) act = `<button class="btn quiet compact" data-open="${r.i}" type="button">Open</button>`;
+    const msgCls = r.family === "fault" ? "" : (r.family === "attn" ? "attn" : "wait");
+    const out = r.output ? `<bdi>${esc(r.output)}</bdi>` : "";
+    h += `<div class="item" role="option" tabindex="-1" data-i="${r.i}" aria-selected="${SEL === r.i}" aria-label="${esc(r.file)}, ${esc(r.tag)}">
+      <div class="lrow"><span class="cell file" title="${esc(r.folder ? r.folder + "\\" + r.file : r.file)}"><span class="f">${esc(r.file)}</span>${r.folder ? `<span class="d">${esc(r.folder)}</span>` : ""}</span>
+      <span class="cell"><span class="tag f-${r.family}">${esc(r.tag)}</span></span>
+      <span class="cell path" title="${esc(r.output)}">${out}</span>
+      <span class="cell time">${esc(r.time)}</span><span class="cell act">${act}</span></div>
+      ${r.message ? `<div class="rowmsg ${msgCls}">${esc(r.message)}</div>` : ""}</div>`;
+  }
+  if (!rows.length) {
+    let t = "Nothing here yet.", b = "";
+    if (!s.source_dir) { t = "No source folder chosen."; b = "Choose the folder that holds the files you want to convert."; }
+    else if (S.scanning) { t = "Reading the source folder."; b = "Large or network folders take a moment. The list fills in when the scan is done."; }
+    else if (!S.detect.counts) { t = "The source folder was not found."; b = "Check the path, or choose the folder with Browse."; }
+    else if (!S.detect.counts[s.source_format]) { t = `No ${inFmt(s.source_format).label} files in this folder.`; b = "Pick another format under Convert from, or include subfolders."; }
+    else if (!s.dest_dir) { t = `${plural(S.detect.counts[s.source_format], "file")} ready.`; b = "Choose where to save them to see where each one will go."; }
+    else if (FILTER === "issues") { t = "No issues."; b = "Nothing failed and nothing needs a second look."; }
+    else if (FILTER === "converted") { t = "Nothing converted yet."; }
+    h = `<div class="empty"><div class="t">${esc(t)}</div>${esc(b)}</div>`;
+  }
+  if (S.truncated) h += `<div class="empty">${plural(S.truncated, "more file")} not listed. The CSV report has every row.</div>`;
+  $("rows").innerHTML = h;
+  $("rows").querySelectorAll("[data-retry]").forEach(b => b.onclick = e => { e.stopPropagation(); act("/api/retry", {index: +b.dataset.retry}); });
+  $("rows").querySelectorAll("[data-open]").forEach(b => b.onclick = e => { e.stopPropagation(); openFile({what: "row", row: +b.dataset.open}); });
+  $("rows").querySelectorAll(".item").forEach(el => el.onclick = () => select(+el.dataset.i));
+}
+function select(i, focus){
+  SEL = i; $("rows").querySelectorAll(".item").forEach(el => el.setAttribute("aria-selected", +el.dataset.i === i));
+  const el = $("rows").querySelector(`.item[data-i="${i}"]`); if (el) { el.scrollIntoView({block:"nearest"}); if (focus) el.focus(); }
+}
+$("rows").addEventListener("keydown", e => {
+  const items = [...$("rows").querySelectorAll(".item")]; if (!items.length) return;
+  let k = items.findIndex(el => +el.dataset.i === SEL);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); k = Math.max(0, Math.min(items.length-1, k + (e.key === "ArrowDown" ? 1 : -1))); select(+items[k].dataset.i, true); }
+  else if (e.key === "Enter" && k >= 0) { const b = items[k].querySelector("[data-retry],[data-open]"); if (b && !b.disabled) b.click(); }
+});
+
+/* ---------------- settings ---------------- */
+let W = null, opener = null;
+function openSettings(page){
+  if (busy()) { report("Settings are locked while a batch runs.", "They open again when the batch finishes or stops.", "attn"); return; }
+  opener = document.activeElement; W = {...S.settings};
+  const opts = [["SldWorks.Application", "Newest installed"], ...S.releases];
+  if (!opts.some(o => o[0] === W.prog_id)) opts.push([W.prog_id, W.prog_id]);
+  $("s_prog").innerHTML = opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join(""); $("s_prog").value = W.prog_id;
+  $("s_restart").value = W.restart_every;
+  $("g_ver").textContent = `${META.app} ${META.version}, ${META.python}`; $("g_set").textContent = META.settings_path; $("g_log").textContent = META.log_path;
+  syncSettings(); tab(page || "sw");
+  $("scrim").classList.add("show"); $("s_prog").focus();
+}
+function closeSettings(){ $("scrim").classList.remove("show"); if (opener) opener.focus(); }
+function tab(p){ document.querySelectorAll(".rail button").forEach(b => b.setAttribute("aria-selected", b.dataset.p === p));
+  document.querySelectorAll(".pg").forEach(g => g.hidden = g.dataset.pg !== p); }
+function syncSettings(){
+  [["s_show","show_window"],["s_fast","fast_mode"],["s_ic","use_3d_interconnect"],["s_rep","write_report"]].forEach(([id,k]) => $(id).setAttribute("aria-checked", !!W[k]));
+  $("s_ap").querySelectorAll("button").forEach(b => b.setAttribute("aria-checked", +b.dataset.v === W.step_ap));
+  document.querySelectorAll("[data-radio]").forEach(g => g.querySelectorAll(".card").forEach(c => c.setAttribute("aria-checked", c.dataset.v === W[g.dataset.radio])));
+}
+[["s_show","show_window"],["s_fast","fast_mode"],["s_ic","use_3d_interconnect"],["s_rep","write_report"]].forEach(([id,k]) => $(id).onclick = () => { W[k] = !W[k]; syncSettings(); });
+function buildAp(){   // the protocols come from the server's single list (formats.STEP_APS, CC-31)
+  $("s_ap").innerHTML = META.step_aps.map(v => `<button type="button" role="radio" data-v="${+v}">AP${+v}</button>`).join("");
+  $("s_ap").querySelectorAll("button").forEach(b => b.onclick = () => { W.step_ap = +b.dataset.v; syncSettings(); });
+}
+document.querySelectorAll("[data-radio]").forEach(g => g.querySelectorAll(".card").forEach(c => c.onclick = () => { W[g.dataset.radio] = c.dataset.v; syncSettings(); }));
+document.querySelectorAll(".rail button").forEach(b => b.onclick = () => tab(b.dataset.p));
+document.querySelectorAll("[data-openp]").forEach(b => b.onclick = () => openFile({what: b.dataset.openp, select: !!b.dataset.select}));
+$("scancel").onclick = closeSettings;
+$("ssave").onclick = async () => {
+  W.prog_id = $("s_prog").value; W.restart_every = Math.max(0, parseInt($("s_restart").value || "0", 10));
+  const changed = {}; for (const k of Object.keys(W)) if (W[k] !== S.settings[k]) changed[k] = W[k];
+  closeSettings(); if (Object.keys(changed).length) await act("/api/settings", changed);
+};
+$("scrim").addEventListener("keydown", e => {   // keep Tab inside the dialog
+  if (e.key !== "Tab") return;
+  const f = [...$("scrim").querySelectorAll("button:not([disabled]),select,input")].filter(x => x.offsetParent !== null);
+  if (!f.length) return; const first = f[0], last = f[f.length-1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
+
+/* ---------------- poll and liveness (M7) ---------------- */
+let pollTimer = null, polling = false, pollFails = 0;
+function serverGone(){
+  GONE = true; clearTimeout(pollTimer);
+  if (S) render(); else { const d = $("diags"); d.style.display = ""; d.innerHTML = diag("fault", "CAD Convert is not answering.", "Close this window and start CAD Convert again. Your settings are kept.", "gone"); }
+  announce("CAD Convert is not answering.");
+}
+async function poll(){
+  clearTimeout(pollTimer); pollTimer = null;
+  if (polling || GONE) return;
+  polling = true;
+  try { const st = await api("/api/state"); pollFails = 0;
+    if (!document.querySelector(".menu.show")) await apply(st); else S = st; }
+  catch (e) { pollFails++; }
+  finally { polling = false; }
+  // A server that stopped answering is said so in the window, never a silent stale view (CC-28).
+  if (pollFails >= POLL_FAIL_LIMIT) { serverGone(); return; }
+  pollTimer = setTimeout(poll, busy() ? POLL_RUN_MS : POLL_IDLE_MS);
+}
+// A restored window learns its state at once instead of after a throttled timer.
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && META && !GONE) poll(); });
+// The window is going: say so, so the server can exit once no reload follows.
+// A keepalive fetch outlives the page and, unlike sendBeacon, carries the token header.
+window.addEventListener("pagehide", () => { try { fetch("/api/bye", {method: "POST", keepalive: true, headers: {"X-Token": TOKEN}}); } catch (e) {} });
+(async function boot(tries = 0) {
+  try { META = await api("/api/meta"); buildAp(); await apply(await api("/api/state")); poll(); }
+  catch (e) { if (tries < BOOT_TRIES) setTimeout(() => boot(tries + 1), BOOT_RETRY_MS); else serverGone(); }
+})();
+</script>
+</body>
+</html>

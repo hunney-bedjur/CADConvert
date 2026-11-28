@@ -1,0 +1,18 @@
+{
+  "source_dir": "",
+  "dest_dir": "",
+  "source_format": "sldprt",
+  "target_format": "step",
+  "recursive": true,
+  "mirror_tree": true,
+  "existing": "skip",
+  "write_report": true,
+  "prog_id": "SldWorks.Application",
+  "show_window": true,
+  "fast_mode": false,
+  "restart_every": 50,
+  "use_3d_interconnect": false,
+  "mesh_import_as": "solid",
+  "step_ap": 214,
+  "dxf_sheets": "separate"
+}

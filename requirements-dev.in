@@ -1,0 +1,8 @@
+# Development and CI tools (P-13). packaging\lock.ps1 compiles this into
+# requirements-dev.lock, which CI installs with --require-hashes.
+#   ruff        lint (CI)
+#   pip-audit   known-vulnerability check of the build lock (CI, playbook §9)
+#   playwright  tests/e2e_ui.py; then: python -m playwright install chromium (local runs)
+ruff>=0.6
+pip-audit>=2.7
+playwright>=1.45

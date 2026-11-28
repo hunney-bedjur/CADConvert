@@ -1,0 +1,44 @@
+MIT License
+
+Copyright (c) 2026 hunney_bedjur
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+Exclusion: the hunney_bedjur logo
+
+The permission granted above does not cover the hunney_bedjur logo and mascot
+(the honey badger figure, in any size, crop, colour or format). The logo is not
+part of the "Software" for the purposes of this licence, is not licensed under
+the MIT License, and all rights in it are reserved. At the date of this
+release the logo is contained in these files:
+
+    cadconvert/ui/static/hunney_bedjur_transparent.png
+    cadconvert/ui/static/hunney_bedjur_transparent@2x.png
+    packaging/cadconvert.ico  (the program and installer icon)
+
+You may keep these files, unmodified, in a copy or fork of this repository
+whose only purpose is to distribute or contribute to this Software. You may
+not use the logo for any other purpose, modify it, or use it to brand, endorse
+or promote another product. If you distribute a modified version of the
+Software, replace or remove the logo files and the window will show the app
+name only; to build an installer, also replace packaging/cadconvert.ico.
+
+The name "hunney_bedjur" in the copyright notice identifies the author. It is
+not licensed as a trademark.
